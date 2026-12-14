@@ -19,7 +19,10 @@ export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({
   const symbol = getCurrencySymbol(currency);
 
   const genuineExpenses = expenses.filter(e => !isSettlementItem(e));
-  const totalGroupSpend = genuineExpenses.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+  // Only sum bills in the group's currency: adding $50 to ₹1,000 as "₹1,050" is meaningless.
+  const sameCurrencyExpenses = genuineExpenses.filter(e => (e.currency || currency) === currency);
+  const otherCurrencyCount = genuineExpenses.length - sameCurrencyExpenses.length;
+  const totalGroupSpend = sameCurrencyExpenses.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
   const memberCount = groupMeta?.members?.length || 1;
 
   const isCreditor = userNetBalance > 0.01;
@@ -40,6 +43,7 @@ export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({
             </h2>
             <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
               {genuineExpenses.length} {genuineExpenses.length === 1 ? 'bill' : 'bills'} · {memberCount} {memberCount === 1 ? 'member' : 'members'}
+              {otherCurrencyCount > 0 && ` · ${otherCurrencyCount} in other ${otherCurrencyCount === 1 ? 'currency' : 'currencies'}`}
             </p>
           </div>
 

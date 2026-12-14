@@ -6,6 +6,7 @@ import {
   computeAllSettlements
 } from '../src/domain/debt-simplification.js';
 import type { Expense } from '../src/domain/schema.js';
+import { mergeConcurrentEdit } from '../src/domain/schema.js';
 
 describe('Debt Simplification & Cash-Flow Minimization', () => {
   test('calculates net balances for equal split', () => {
@@ -217,5 +218,26 @@ describe('Debt Simplification & Cash-Flow Minimization', () => {
     assert.equal(settlements[0].from, 'Alice');
     assert.equal(settlements[0].to, 'Bob');
     assert.equal(settlements[0].amount, 80);
+  });
+});
+
+describe('mergeConcurrentEdit', () => {
+  const base = { description: 'Dango', amount: 300, currency: 'INR', payer: 'Sakura', participants: ['Sakura', 'Hinata'], timestamp: 1, category: 'Food & Dining' };
+
+  test('a title-only edit from a stale form keeps the amount another peer changed', () => {
+    const latest = { ...base, amount: 450 };
+    const edited = { ...base, description: 'Dango (tri-colour)' };
+    const merged = mergeConcurrentEdit(base, latest, edited);
+    assert.equal(merged.amount, 450);
+    assert.equal(merged.description, 'Dango (tri-colour)');
+  });
+
+  test('changing the split takes the whole split from the editor', () => {
+    const latest = { ...base, description: 'Dango!!', amount: 450 };
+    const edited = { ...base, amount: 600, participants: ['Sakura', 'Hinata', 'Naruto'] };
+    const merged = mergeConcurrentEdit(base, latest, edited);
+    assert.equal(merged.amount, 600);
+    assert.deepEqual(merged.participants, ['Sakura', 'Hinata', 'Naruto']);
+    assert.equal(merged.description, 'Dango!!');
   });
 });
