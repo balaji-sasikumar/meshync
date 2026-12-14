@@ -74,3 +74,36 @@ export function isSettlementItem(expense: Partial<Expense>): boolean {
     expense.category === 'Settlement'
   );
 }
+
+/** Fields that together define how a bill is split; they are merged as one unit. */
+const SPLIT_FIELDS = ['amount', 'currency', 'payer', 'participants', 'splitType', 'customSplits'] as const;
+const OTHER_FIELDS = ['description', 'category', 'note', 'timestamp'] as const;
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * Merge an edit made from a possibly stale form into the latest synced version of a bill.
+ *
+ * `original` is the bill as it was when the edit form opened, `latest` is the current synced
+ * record (another peer may have changed it meanwhile) and `edited` is what the form submits.
+ * Only fields the user actually changed are taken from `edited`; everything else keeps the
+ * latest value, so a concurrent change on another device (e.g. a new amount) is not silently
+ * reverted by someone who only fixed the title. Split-related fields move together so the
+ * result is always a consistent split.
+ */
+export function mergeConcurrentEdit(
+  original: Omit<Expense, 'id'>,
+  latest: Omit<Expense, 'id'>,
+  edited: Omit<Expense, 'id'>
+): Omit<Expense, 'id'> {
+  const merged: Record<string, unknown> = { ...latest };
+  const src = edited as unknown as Record<string, unknown>;
+  const orig = original as unknown as Record<string, unknown>;
+  if (SPLIT_FIELDS.some(f => !sameValue(src[f], orig[f]))) {
+    for (const f of SPLIT_FIELDS) merged[f] = src[f];
+  }
+  for (const f of OTHER_FIELDS) {
+    if (!sameValue(src[f], orig[f])) merged[f] = src[f];
+  }
+  return merged as unknown as Omit<Expense, 'id'>;
+}

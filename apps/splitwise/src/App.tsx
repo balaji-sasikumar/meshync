@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useMeshKernel, useCollection } from '@localfirst/mesh-sync';
 import type { Expense, SettlementTransaction, SettlementRecord, GroupMeta } from './domain/schema.ts';
-import { isSettlementItem } from './domain/schema.ts';
+import { isSettlementItem, mergeConcurrentEdit } from './domain/schema.ts';
 import { computeAllSettlements } from './domain/debt-simplification.ts';
 import { Header } from './components/Header.tsx';
 import { HeroSummaryCard } from './components/HeroSummaryCard.tsx';
@@ -217,7 +217,14 @@ export const App: React.FC = () => {
 
   const handleAddOrUpdateExpense = (newExpense: Omit<Expense, 'id'>, editId?: string) => {
     if (editId) {
-      updateExpense(editId, newExpense);
+      const latest = expenses.find(e => e.id === editId);
+      if (!latest) {
+        // Deleted on another device while this form was open: don't silently resurrect it.
+        window.alert('This bill was deleted on another device, so your changes were not saved.');
+        setEditingExpense(null);
+        return;
+      }
+      updateExpense(editId, mergeConcurrentEdit(editingExpense ?? latest, latest, newExpense));
     } else {
       addExpense({
         ...newExpense,
